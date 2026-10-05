@@ -944,12 +944,12 @@ export default function PortalPublic({
         </div>
       )}
 
-      {/* MODAL COMUNICADO SELECCIONADO */}
+      {/* MODAL COMUNICADO SELECCIONADO (ACTUALIZADO CON CLIC EN IMAGEN Y ENLACE/DOCUMENTO) */}
       {comunicadoSeleccionado && (
         <div
           className="modal fade show d-block"
           tabIndex="-1"
-          style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
+          style={{ backgroundColor: "rgba(0,0,0,0.6)", zIndex: 1050 }}
         >
           <div
             className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
@@ -980,18 +980,39 @@ export default function PortalPublic({
                   </small>
                 </div>
 
+                {/* IMAGEN DE PORTADA / BANNER CON CLIC PARA ABRIR EN PESTAÑA NUEVA */}
                 {comunicadoSeleccionado.imagen_url && (
                   <div className="bg-light border rounded-3 mb-3 text-center overflow-hidden p-2 w-100 position-relative">
-                    <img
-                      src={obtenerUrlArchivo(comunicadoSeleccionado.imagen_url)}
-                      alt="Banner"
-                      className="img-fluid rounded-3 w-100 h-auto"
-                      style={{ maxHeight: "700px", objectFit: "contain" }}
-                    />
+                    <a
+                      href={obtenerUrlArchivo(
+                        comunicadoSeleccionado.imagen_url,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Haz clic para abrir la imagen completa"
+                      style={{ cursor: "pointer", display: "block" }}
+                    >
+                      <img
+                        src={obtenerUrlArchivo(
+                          comunicadoSeleccionado.imagen_url,
+                        )}
+                        alt="Banner Comunicado"
+                        className="img-fluid rounded-3 w-100 h-auto"
+                        style={{ maxHeight: "700px", objectFit: "contain" }}
+                      />
+                    </a>
+                    <div
+                      className="position-absolute bottom-0 start-0 end-0 bg-dark bg-opacity-50 text-white py-1 extra-small text-center"
+                      style={{ pointerEvents: "none", fontSize: "0.7rem" }}
+                    >
+                      <i className="bi bi-box-arrow-up-right me-1"></i> Clic en
+                      la imagen para abrir en tamaño completo
+                    </div>
                   </div>
                 )}
 
-                <div className="comunicado-contenido-body text-dark small lh-lg">
+                {/* CONTENIDO TEXTUAL DEL COMUNICADO */}
+                <div className="comunicado-contenido-body text-dark small lh-lg mb-3">
                   <div
                     className="ql-editor p-0"
                     dangerouslySetInnerHTML={{
@@ -999,7 +1020,57 @@ export default function PortalPublic({
                     }}
                   />
                 </div>
+
+                {/* BOTÓN O SECCIÓN DE ENLACE EXTERNO / ADJUNTO SI EXISTE */}
+                {(comunicadoSeleccionado.enlace_url ||
+                  comunicadoSeleccionado.documento_url) && (
+                  <div className="p-3 bg-light rounded-3 border border-light d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                    <div className="d-flex align-items-center gap-2">
+                      <i className="bi bi-link-45deg text-danger fs-4"></i>
+                      <div>
+                        <span className="fw-bold d-block text-dark extra-small">
+                          Enlace o Documento Adjunto
+                        </span>
+                        <small className="text-muted extra-small">
+                          Este comunicado incluye información complementaria.
+                        </small>
+                      </div>
+                    </div>
+                    <div className="d-flex gap-2">
+                      {comunicadoSeleccionado.enlace_url && (
+                        <a
+                          href={
+                            comunicadoSeleccionado.enlace_url.startsWith("http")
+                              ? comunicadoSeleccionado.enlace_url
+                              : `https://${comunicadoSeleccionado.enlace_url}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-sm btn-danger rounded-pill px-3 extra-small border-0"
+                          style={{ backgroundColor: "#CC0000" }}
+                        >
+                          <i className="bi bi-box-arrow-up-right me-1"></i> Ir
+                          al Enlace
+                        </a>
+                      )}
+                      {comunicadoSeleccionado.documento_url && (
+                        <a
+                          href={obtenerUrlArchivo(
+                            comunicadoSeleccionado.documento_url,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-sm btn-outline-danger rounded-pill px-3 extra-small"
+                        >
+                          <i className="bi bi-file-earmark-arrow-down me-1"></i>{" "}
+                          Abrir Adjunto
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
+
               <div className="modal-footer border-0 pt-0 pb-3 justify-content-center">
                 <button
                   type="button"

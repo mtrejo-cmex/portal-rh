@@ -70,32 +70,23 @@ export default function App() {
   const cargarDatos = async () => {
     setCargando(true);
     try {
+      // 1. PETICIONES PÚBLICAS (Accesibles para todo colaborador, p. ej. J02076)
       const [
-        dataMetricas,
-        dataComunicadosAdmin,
         dataComunicadosPublicos,
         dataConvenios,
         dataGaleria,
         dataCategoriasConvenios,
         dataCalendario,
         dataFormatos,
-        dataCajaAhorro,
       ] = await Promise.all([
-        api.getMetricas().catch(() => ({})),
-        api.getComunicadosAdmin().catch(() => []),
         api.getComunicadosPublicos().catch(() => []),
         api.getConvenios().catch(() => []),
-        api.getGaleria().catch(() => []),
+        api.getGaleriaPublica().catch(() => []), // 👈 USAR ENDPOINT PÚBLICO
         api.getCategoriasConvenios().catch(() => []),
         api.getCalendario().catch(() => []),
         api.getFormatos().catch(() => []),
-        api.getCajaAhorroAdmin().catch(() => []),
       ]);
 
-      setMetricas(dataMetricas || {});
-      setComunicadosAdmin(
-        Array.isArray(dataComunicadosAdmin) ? dataComunicadosAdmin : [],
-      );
       setComunicadosPublicos(
         Array.isArray(dataComunicadosPublicos) ? dataComunicadosPublicos : [],
       );
@@ -106,7 +97,22 @@ export default function App() {
       );
       setCalendario(Array.isArray(dataCalendario) ? dataCalendario : []);
       setFormatos(Array.isArray(dataFormatos) ? dataFormatos : []);
-      setCajaAhorroAdmin(Array.isArray(dataCajaAhorro) ? dataCajaAhorro : []);
+
+      // 2. PETICIONES DE ADMIN (Solo si existe sesión de administración activa)
+      if (adminUsuario) {
+        const [dataMetricas, dataComunicadosAdmin, dataCajaAhorro] =
+          await Promise.all([
+            api.getMetricas().catch(() => ({})),
+            api.getComunicadosAdmin().catch(() => []),
+            api.getCajaAhorroAdmin().catch(() => []),
+          ]);
+
+        setMetricas(dataMetricas || {});
+        setComunicadosAdmin(
+          Array.isArray(dataComunicadosAdmin) ? dataComunicadosAdmin : [],
+        );
+        setCajaAhorroAdmin(Array.isArray(dataCajaAhorro) ? dataCajaAhorro : []);
+      }
     } catch (error) {
       console.error("Error cargando datos de la API:", error);
     } finally {
@@ -114,12 +120,11 @@ export default function App() {
     }
   };
 
-  // CORRECCIÓN CLAVE: Se ejecuta al autenticarse el colaborador O al autenticarse el Admin
   useEffect(() => {
     if (usuario) {
       cargarDatos();
     }
-  }, [usuario, adminUsuario]); // 👈 Escucha cambios en adminUsuario
+  }, [usuario, adminUsuario]);
 
   // 1. Si no hay usuario autenticado, muestra el login corporativo
   if (!usuario) {
@@ -174,7 +179,7 @@ export default function App() {
         <LoginAdmin
           onAdminLoginSuccess={(adminData) => {
             localStorage.setItem("admin_cmex", JSON.stringify(adminData));
-            setAdminUsuario(adminData); // 👈 Al actualizarse, el useEffect invocará cargarDatos()
+            setAdminUsuario(adminData);
           }}
         />
       );

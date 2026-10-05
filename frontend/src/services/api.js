@@ -138,6 +138,20 @@ export const api = {
     }
   },
 
+  // 🟢 MÉTODO PÚBLICO DE GALERÍA (Para todos los colaboradores)
+  async getGaleriaPublica() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/galeria`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
+      return await res.json();
+    } catch (error) {
+      console.error("Error en getGaleriaPublica:", error);
+      return [];
+    }
+  },
+
   // ==========================================
   // --- MÉTODOS ADMIN ---
   // ==========================================
@@ -356,7 +370,7 @@ export const api = {
     return res.json();
   },
 
-  async getGaleria() {
+  async getGaleriaAdmin() {
     try {
       const res = await fetch(`${API_BASE_URL}/admin/galeria`, {
         cache: "no-store",
@@ -365,7 +379,7 @@ export const api = {
       if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
       return await res.json();
     } catch (error) {
-      console.error("Error en getGaleria:", error);
+      console.error("Error en getGaleriaAdmin:", error);
       return [];
     }
   },
