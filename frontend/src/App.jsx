@@ -21,6 +21,9 @@ import LoginAdmin from "./components/LoginAdmin.jsx";
 import ReporteReaccionesSection from "./components/ReporteReaccionesSection.jsx";
 import { api } from "./services/api.js";
 
+// Lista de IDs de colaboradores con permisos de administración
+const ADMIN_USERS_LIST = ["J02025", "J02076", "J01825"];
+
 export default function App() {
   const [usuario, setUsuario] = useState(() => {
     const savedUser = localStorage.getItem("usuario_cmex");
@@ -81,7 +84,7 @@ export default function App() {
       ] = await Promise.all([
         api.getComunicadosPublicos().catch(() => []),
         api.getConvenios().catch(() => []),
-        api.getGaleriaPublica().catch(() => []), // 👈 USAR ENDPOINT PÚBLICO
+        api.getGaleriaPublica().catch(() => []),
         api.getCategoriasConvenios().catch(() => []),
         api.getCalendario().catch(() => []),
         api.getFormatos().catch(() => []),
@@ -149,8 +152,15 @@ export default function App() {
     );
   }
 
-  // VALIDACIÓN DE ACCESO EXCLUSIVO PARA J02025
-  const esJ02025 = usuario?.user_id?.toUpperCase() === "J02025";
+  // 🟢 VALIDACIÓN MULTI-ADMINISTRADOR (admin_rh, lista de IDs o rol admin/super_admin)
+  const esAdmin = Boolean(
+    usuario &&
+    (usuario.user_id?.toLowerCase() === "admin_rh" ||
+      ADMIN_USERS_LIST.includes(usuario.user_id?.toUpperCase()) ||
+      usuario.es_admin === true ||
+      usuario.rol === "super_admin" ||
+      usuario.rol === "admin"),
+  );
 
   // Función reutilizable de cierre de sesión
   const handleLogout = () => {
@@ -162,14 +172,14 @@ export default function App() {
   };
 
   const handleSwitchView = () => {
-    if (esJ02025) {
+    if (esAdmin) {
       setVista("admin");
     }
   };
 
   // 3. Vistas del panel de administración
   if (vista === "admin") {
-    if (!esJ02025) {
+    if (!esAdmin) {
       setTimeout(() => setVista("portal"), 0);
       return null;
     }

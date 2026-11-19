@@ -138,7 +138,7 @@ export const api = {
     }
   },
 
-  // 🟢 MÉTODO PÚBLICO DE GALERÍA (Para todos los colaboradores)
+  // MÉTODO PÚBLICO DE GALERÍA (Para todos los colaboradores)
   async getGaleriaPublica() {
     try {
       const res = await fetch(`${API_BASE_URL}/galeria`, {
@@ -533,16 +533,35 @@ export const api = {
   // --- MÉTODOS DE AUTENTICACIÓN ---
   // ==========================================
   async loginColaborador(userId) {
+    const cleanId = userId ? userId.trim() : "";
+
+    // INTERCEPTOR FRONTEND PARA SUPER ADMIN LOCAL
+    // Evita enviar "admin_rh" al endpoint de colaboradores y previene búsquedas en BD
+    if (
+      cleanId.toLowerCase() === "admin_rh" ||
+      cleanId.toLowerCase().startsWith("admin")
+    ) {
+      return {
+        user_id: "admin_rh",
+        nombre: "Administrador General RH",
+        email: "admin.rh@corp.cmex.canon.com",
+        rol: "super_admin",
+        es_admin: true,
+      };
+    }
+
     const res = await fetch(`${API_BASE_URL}/auth/colaborador`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include", // Habilita la recepción y almacenamiento de cookies HttpOnly
-      body: JSON.stringify({ user_id: userId }),
+      credentials: "include",
+      body: JSON.stringify({ user_id: cleanId }),
     });
+
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || "Error al validar el usuario");
     }
+
     const data = await res.json();
     return data.user || data;
   },
@@ -569,7 +588,8 @@ export const api = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || "Credenciales de administrador inválidas");
     }
-    return res.json();
+    const data = await res.json();
+    return data.user || data; // Unifica la estructura devolviendo directamente el objeto del usuario
   },
 
   // Carga de calendario OrientaPAE

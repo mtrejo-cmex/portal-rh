@@ -6,10 +6,13 @@ export default function PortalHeader({
   onLogout,
   esAdminView = false,
 }) {
+  const ADMIN_USERS = ["J02076", "J02046", "J01825"];
   // Validar si el usuario autenticado es el administrador asignado
   const esAdmin =
-    usuario?.user_id?.toUpperCase() === "J02025" ||
-    usuario?.rol === "super_admin";
+    ADMIN_USERS.includes(usuario?.user_id?.toUpperCase()) ||
+    usuario?.user_id?.toLowerCase() === "admin_rh" || // Usuario local super_admin
+    usuario?.rol === "super_admin" ||
+    usuario?.rol === "admin";
 
   // Resolver la ruta respetando la subruta de base
   const logoUrl = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo_01.png`;

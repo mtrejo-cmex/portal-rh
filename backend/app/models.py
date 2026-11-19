@@ -205,3 +205,25 @@ class CajaAhorroModel(Base):
     archivo_url = Column(Text, nullable=False)      # Enlace de Google Drive
     peso_bytes = Column(Integer, default=0)
     fecha_actualizacion = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+# ==============================================================================
+# --- MODELO EMPLEADO (TABLA DBO.EMPLEADO) ---
+# ==============================================================================
+
+class Empleado(Base):
+    __tablename__ = "empleado" 
+    __table_args__ = {"schema": "dbo"}
+
+    no_empleado = Column(Integer, primary_key=True, index=True)
+    usuario_rh = Column(String(6), nullable=False, unique=True)
+    apellido_paterno = Column(String(30), nullable=False)
+    apellido_materno = Column(String(30), nullable=False)
+    nombre = Column(String(50), nullable=False)
+    usuario_dominio = Column(String(25), nullable=True)
+    estatus = Column(Integer, nullable=False, default=1)
+    foto_empleado = Column(String(250), nullable=True)
+    
+    # Propiedad híbrida/calculada para obtener el nombre completo fácilmente
+    @property
+    def nombre_completo(self):
+        return f"{self.nombre} {self.apellido_paterno} {self.apellido_materno}".strip()

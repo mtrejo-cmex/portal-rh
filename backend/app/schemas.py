@@ -1,6 +1,35 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import datetime, date, time
 from typing import Optional, List
+
+# ==============================================================================
+# --- SCHEMAS AUTENTICACIÓN ---
+# ==============================================================================
+
+class LoginColaboradorRequest(BaseModel):
+    user_id: str = Field(..., min_length=1, description="Número de colaborador / ID de usuario")
+
+    @field_validator("user_id")
+    @classmethod
+    def limpiar_user_id(cls, v: str) -> str:
+        v_clean = v.strip()
+        if not v_clean:
+            raise ValueError("El user_id no puede estar vacío")
+        return v_clean
+
+
+class LoginAdminRequest(BaseModel):
+    user_id: str = Field(..., min_length=1, description="ID del administrador o super_admin")
+    password: str = Field(..., min_length=1, description="Contraseña de acceso")
+
+    @field_validator("user_id")
+    @classmethod
+    def limpiar_user_id(cls, v: str) -> str:
+        v_clean = v.strip()
+        if not v_clean:
+            raise ValueError("El user_id no puede estar vacío")
+        return v_clean
+
 
 # ==============================================================================
 # --- SCHEMAS COMUNICADOS Y REACCIONES ---
@@ -12,7 +41,7 @@ class ComunicadoReaccionBase(BaseModel):
 class ComunicadoReaccionCreate(BaseModel):
     usuario_email: str
     usuario_nombre: Optional[str] = None
-    tipo_reaccion: Optional[str] = "like" # Opcional si el endpoint define el tipo
+    tipo_reaccion: Optional[str] = "like"
 
 class ComunicadoReaccionResponse(ComunicadoReaccionBase):
     id: int
@@ -27,11 +56,11 @@ class ComunicadoReaccionResponse(ComunicadoReaccionBase):
 class ComunicadoBase(BaseModel):
     titulo: str
     categoria: str
-    resumen: Optional[str]
-    contenido: Optional[str]
+    resumen: Optional[str] = None
+    contenido: Optional[str] = None
     autor: Optional[str] = "Recursos Humanos"
     imagen_url: Optional[str] = None
-    documento_url: Optional[str] = None  # <-- Campo que faltaba agregar
+    documento_url: Optional[str] = None
     enlace_url: Optional[str] = None
     fecha_publicacion: Optional[datetime] = None
 
@@ -39,7 +68,7 @@ class ComunicadoCreate(ComunicadoBase):
     pass
 
 class EstadoUpdate(BaseModel):
-    estado: str  # <-- Schema necesario para la actualización rápida de estatus
+    estado: str
 
 class ComunicadoResponse(ComunicadoBase):
     id: int
@@ -50,9 +79,8 @@ class ComunicadoResponse(ComunicadoBase):
 
     model_config = ConfigDict(from_attributes=True)
 
-# Esquema detallado (solo si consultas 1 comunicado específico)
 class ComunicadoDetalleResponse(ComunicadoResponse):
-    reacciones: Optional[List[ComunicadoReaccionResponse]] = Field(default_factory=list)
+    reacciones: List[ComunicadoReaccionResponse] = Field(default_factory=list)
 
 
 # ==============================================================================
@@ -114,15 +142,14 @@ class ConvenioBase(BaseModel):
     archivos_adjuntos: Optional[str] = None
 
 class ConvenioCreate(ConvenioBase):
-    # Permite recibir múltiples contactos al crear el convenio
-    contactos: Optional[List[ConvenioContactoCreate]] = Field(default_factory=list)
+    contactos: List[ConvenioContactoCreate] = Field(default_factory=list)
 
 class ConvenioResponse(ConvenioBase):
     id: int
     creado_el: Optional[datetime] = None
     actualizado_el: Optional[datetime] = None
     categoria_rel: Optional[CategoriaConvenioResponse] = None
-    contactos: Optional[List[ConvenioContactoResponse]] = Field(default_factory=list)
+    contactos: List[ConvenioContactoResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -158,7 +185,6 @@ class GaleriaEventoCreate(GaleriaEventoBase):
 
 class GaleriaEventoResponse(GaleriaEventoBase):
     id: int
-    enlace_url: Optional[str] = None
     fotos_count: int = 1
     fotos: List[GaleriaFotoResponse] = Field(default_factory=list)
     creado_el: Optional[datetime] = None
@@ -174,9 +200,9 @@ class CalendarioBase(BaseModel):
     titulo: str
     fecha_inicio: date
     fecha_fin: Optional[date] = None
-    hora_inicio: Optional[time] = None  # 🟢 Permite recibir "10:00" o None
-    hora_fin: Optional[time] = None     # 🟢 Permite recibir "11:30" o None
-    tipo: str = "canon"  # 'oficial' o 'canon'
+    hora_inicio: Optional[time] = None
+    hora_fin: Optional[time] = None
+    tipo: str = "canon"
     descripcion: Optional[str] = None
     enlace_url: Optional[str] = None
 
@@ -189,22 +215,20 @@ class CalendarioResponse(CalendarioBase):
 
     model_config = ConfigDict(from_attributes=True)
 
-class LoginAdminRequest(BaseModel):
-    user_id: str
-    password: str
 
+# ==============================================================================
+# --- SCHEMAS FORMATOS ---
+# ==============================================================================
 
-# 1. Esquema para la creación (vía JSON con URL de Google Drive)
 class FormatoCreate(BaseModel):
     titulo: str
     categoria: str = "General"
     descripcion: Optional[str] = None
-    extension: str = "PDF"        # PDF, DOCX, XLSX, etc.
-    archivo_url: str              # Enlace público de Google Drive
+    extension: str = "PDF"
+    archivo_url: str
     peso_bytes: Optional[int] = None
     estado: Optional[str] = "activo"
 
-# 2. Esquema para la actualización parcial (vía PUT / PATCH)
 class FormatoUpdate(BaseModel):
     titulo: Optional[str] = None
     categoria: Optional[str] = None
@@ -214,7 +238,6 @@ class FormatoUpdate(BaseModel):
     peso_bytes: Optional[int] = None
     estado: Optional[str] = None
 
-# 3. Esquema para lectura / respuesta de la API (ORm Mode / attributes)
 class FormatoOut(BaseModel):
     id: int
     titulo: str
@@ -228,6 +251,11 @@ class FormatoOut(BaseModel):
     actualizado_el: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ==============================================================================
+# --- SCHEMAS CAJA DE AHORRO ---
+# ==============================================================================
 
 class CajaAhorroBase(BaseModel):
     titulo: str

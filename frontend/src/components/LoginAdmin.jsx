@@ -7,7 +7,7 @@ export default function LoginAdmin({ onAdminLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // 🟢 Resuelve dinámicamente la ruta de /public/logo_01.png respetando la base URL
+  // Resuelve dinámicamente la ruta de /public/logo_01.png respetando la base URL
   const logoUrl = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/logo_01.png`;
 
   const handleAdminSubmit = async (e) => {
@@ -48,7 +48,7 @@ export default function LoginAdmin({ onAdminLoginSuccess }) {
                 style={{
                   height: "48px",
                   objectFit: "contain",
-                  mixBlendMode: "multiply", // 🟢 Fusiona el fondo de la imagen con el fondo blanco
+                  mixBlendMode: "multiply", // Fusiona el fondo de la imagen con el fondo blanco
                 }}
                 className="d-block"
               />
@@ -100,7 +100,7 @@ export default function LoginAdmin({ onAdminLoginSuccess }) {
                     type="text"
                     value={userId}
                     onChange={(e) => setUserId(e.target.value.toUpperCase())}
-                    placeholder="Ej. J02025"
+                    placeholder="Ej. J02000"
                     className="form-control border-start-0 ps-0 text-uppercase fw-semibold bg-light"
                     required
                     disabled={loading}

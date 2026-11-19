@@ -3,8 +3,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 import pyodbc
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, declarative_base
 
 # 1. Obtener la ruta base del proyecto
 BASE_DIR = Path(__file__).resolve().parent
@@ -14,17 +13,17 @@ env_path = BASE_DIR.parent / ".env.empleados"
 if not env_path.exists():
     env_path = BASE_DIR / ".env.empleados"
 
-# Cargar valores si el archivo existe
+# Cargar valores del archivo si existe
 file_env = dotenv_values(dotenv_path=env_path) if env_path.exists() else {}
 
-# 2. Asignar credenciales (Prioridad: Variables de Entorno > Archivo .env.empleados > Valores por defecto)
-SERVER = os.getenv("EMP_DB_SERVER")
-DB = os.getenv("EMP_DB_NAME")
-USER = os.getenv("EMP_DB_USER")
-PASSWORD = os.getenv("EMP_DB_PASSWORD")
-DRIVER = os.getenv("EMP_DB_DRIVER")
-ENCRYPT = os.getenv("EMP_DB_ENCRYPT")
-TRUST_CERT = os.getenv("EMP_DB_TRUST_CERT")
+# 2. Asignación con fallback adecuado (os.getenv -> file_env -> Default)
+SERVER = os.getenv("EMP_DB_SERVER") or file_env.get("EMP_DB_SERVER", "192.168.3.35,49889")
+DB = os.getenv("EMP_DB_NAME") or file_env.get("EMP_DB_NAME", "cmex_empleados")
+USER = os.getenv("EMP_DB_USER") or file_env.get("EMP_DB_USER", "cmex_qa")
+PASSWORD = os.getenv("EMP_DB_PASSWORD") or file_env.get("EMP_DB_PASSWORD", "T3st$3rv3rQ4")
+DRIVER = os.getenv("EMP_DB_DRIVER") or file_env.get("EMP_DB_DRIVER", "ODBC Driver 17 for SQL Server")
+ENCRYPT = os.getenv("EMP_DB_ENCRYPT") or file_env.get("EMP_DB_ENCRYPT", "no")
+TRUST_CERT = os.getenv("EMP_DB_TRUST_CERT") or file_env.get("EMP_DB_TRUST_CERT", "yes")
 
 def get_conn():
     conn_str = (
@@ -38,7 +37,7 @@ def get_conn():
     )
     
     try:
-        print("🔌 Intentando conectar a la base de datos de QA/Empleados...")
+        print(f"🔌 Intentando conectar a la base de datos de QA/Empleados ({DB} en {SERVER})...")
         conn = pyodbc.connect(conn_str)
         
         cursor = conn.cursor()
@@ -59,11 +58,11 @@ def get_conn():
         cursor.close()
         return conn
     except Exception as e:
-        print(f"❌ ERROR CRÍTICO DE CONEXIÓN O CONSULTA: {e}")
+        print(f"❌ ERROR CRÍTICO DE CONEXIÓN O CONSULTA EN {DB}: {e}")
         raise e
 
 # Motor de SQLAlchemy vinculado al creator seguro
-qa_engine = create_engine("mssql+pyodbc://", creator=get_conn)
+qa_engine = create_engine("mssql+pyodbc://", creator=get_conn, pool_pre_ping=True)
 QASessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=qa_engine)
 QABase = declarative_base()
 

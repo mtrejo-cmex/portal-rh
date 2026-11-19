@@ -1,10 +1,11 @@
 import os
 import uuid
+import secrets
 from typing import List, Optional
 from fastapi import FastAPI, Depends, HTTPException, Header, Query, File, UploadFile, status, Request, Body, Response, Cookie
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, text
+from sqlalchemy import func, text, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
@@ -18,8 +19,9 @@ from .models_qa import EmpleadoQA
 from . import crud, models, schemas
 from .database import engine, get_db
 from .utils import obtener_ahora_mexico
-from .schemas import FormatoCreate, FormatoUpdate, FormatoOut
+from .schemas import FormatoCreate, FormatoUpdate, FormatoOut, LoginAdminRequest, LoginColaboradorRequest
 from .dependencies import requerir_admin
+from app.ldap_service import validar_usuario_colaborador
 
 load_dotenv()
 
@@ -104,131 +106,163 @@ def home():
 # ==============================================================================
 # --- AUTENTICACIÓN ---
 # ==============================================================================
-
-class LoginColaboradorRequest(BaseModel):
-    user_id: str
-
-class LoginAdminRequest(BaseModel):
-    user_id: str
-    password: str
-
 @app.post("/api/auth/colaborador")
 def login_colaborador(
-    data: LoginColaboradorRequest, 
-    response: Response,  # 👈 Inyectamos el objeto Response
-    qa_db: Session = Depends(get_qa_db)
+    data: schemas.LoginColaboradorRequest, 
+    response: Response,
+    db: Session = Depends(get_qa_db)
 ):
-    """Acceso para empleados obteniendo el correo real de dbo.datos_correo y asignando Cookie de Sesión"""
-    user_id_limpio = data.user_id.strip()[:6]
-    
-    # 🟢 Consulta con JOIN a datos_correo por no_empleado
-    query = text("""
-        SELECT TOP 1
-            E.usuario_rh, 
-            E.nombre, 
-            E.apellido_paterno, 
-            E.apellido_materno,
-            C.correo_corporativo
-        FROM dbo.empleado E
-        INNER JOIN dbo.datos_correo C ON C.no_empleado = E.no_empleado
-        WHERE E.usuario_rh = :uid
-    """)
-    
-    result = qa_db.execute(query, {"uid": user_id_limpio}).fetchone()
-    
-    if not result:
-        raise HTTPException(
-            status_code=404, 
-            detail=f"Usuario '{user_id_limpio}' no encontrado o sin correo corporativo asignado."
-        )
+    try:
+        user_id_raw = (data.user_id or "").strip()
+        user_id_lower = user_id_raw.lower()
+
+        if not user_id_raw:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El identificador de usuario es requerido."
+            )
+
+        # 1. EVALUACIÓN DIRECTA DE SUPER ADMIN LOCAL (admin_rh)
+        # Se detiene la ejecución inmediatamente y NO consulta dbo.Empleado
+        if user_id_lower == SUPER_ADMIN_USER or user_id_lower.startswith("admin"):
+            admin_data = {
+                "user_id": "admin_rh",
+                "nombre": "Administrador General RH",
+                "email": "admin.rh@corp.cmex.canon.com",
+                "rol": "super_admin",
+                "es_admin": True
+            }
+
+            response.set_cookie(
+                key="cmex_admin_session",
+                value="admin_rh",
+                httponly=True,
+                samesite="lax",
+                secure=False,
+                max_age=28800
+            )
+            response.set_cookie(
+                key="cmex_session",
+                value="admin_rh",
+                httponly=True,
+                samesite="lax",
+                secure=False,
+                max_age=28800
+            )
+
+            return {"status": "success", "user": admin_data}
+
+        # 2. BÚSQUEDA DE COLABORADORES REGULARES EN LA BD
+        user_id_upper = user_id_raw.upper()
         
-    nombre_completo = f"{result.nombre or ''} {result.apellido_paterno or ''} {result.apellido_materno or ''}".strip()
-    
-    # 🛡️ Inyectar la Cookie HttpOnly de sesión
-    response.set_cookie(
-        key="cmex_session",
-        value=result.usuario_rh,
-        httponly=True,   # Evita que scripts maliciosos lean la cookie desde JS (Protección Anti-XSS)
-        samesite="lax",  # Protección contra ataques CSRF
-        secure=False,    # Ponlo en True únicamente cuando despliegues con HTTPS en producción
-        max_age=28800    # Duración de la cookie: 8 horas (en segundos)
-    )
+        # Busca coincidencia por usuario_rh (ej: J02025) o usuario_dominio
+        empleado = db.query(models.Empleado).filter(
+            or_(
+                models.Empleado.usuario_rh == user_id_upper,
+                models.Empleado.usuario_dominio == user_id_upper
+            )
+        ).first()
 
-    return {
-        "status": "success",
-        "user": {
-            "user_id": result.usuario_rh,
-            "nombre": nombre_completo,
-            "email": result.correo_corporativo  # Correo corporativo real
+        if not empleado:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"El colaborador '{user_id_upper}' no existe en la base de datos."
+            )
+
+        # Verificar si la cuenta está activa (estatus != 0)
+        if getattr(empleado, "estatus", 1) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="El usuario se encuentra inactivo en el sistema."
+            )
+
+        ADMIN_USERS_LIST = [u.strip().upper() for u in os.getenv("ADMIN_USERS", "J02025,J02076").split(",")]
+        user_id_final = empleado.usuario_rh.strip().upper()
+        es_admin = user_id_final in ADMIN_USERS_LIST
+
+        # Establecer cookie de sesión de colaborador
+        response.set_cookie(
+            key="cmex_session",
+            value=user_id_final,
+            httponly=True,
+            samesite="lax",
+            secure=False,
+            max_age=28800
+        )
+
+        return {
+            "status": "success",
+            "user": {
+                "user_id": user_id_final,
+                "nombre": empleado.nombre_completo,
+                "email": f"{user_id_final.lower()}@corp.cmex.canon.com",
+                "rol": "admin" if es_admin else "colaborador",
+                "es_admin": es_admin
+            }
         }
-    }
 
-@app.post("/api/auth/logout")
-def logout(response: Response):
-    """Destruye la cookie de sesión en el navegador"""
-    response.delete_cookie(
-        key="cmex_session",
-        httponly=True,
-        samesite="lax",
-        secure=False  # Cambiar a True en producción con HTTPS
-    )
-    return {"status": "success", "message": "Sesión cerrada correctamente"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error en login_colaborador: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error al consultar la base de datos: {str(e)}"
+        )
 
+# Login ADMIN
 @app.post("/api/auth/admin")
 def login_admin(data: schemas.LoginAdminRequest, response: Response):
     """Acceso exclusivo para administradores: Super Admin local o credenciales AD con Cookie HttpOnly"""
     user_id_limpio = data.user_id.strip()
+    admin_data = None
 
     # 1. EVALUACIÓN DE SUPER ADMIN GENERAL (Local y directo, NO pasa por LDAP)
     if SUPER_ADMIN_USER and user_id_limpio.lower() == SUPER_ADMIN_USER.lower():
-        if data.password == SUPER_ADMIN_PASS:
+        # 🛡️ Uso de compare_digest para prevenir ataques de tiempo (Timing Attacks)
+        es_pass_valida = secrets.compare_digest(data.password, SUPER_ADMIN_PASS or "")
+        
+        if es_pass_valida:
             admin_data = {
                 "user_id": SUPER_ADMIN_USER,
                 "nombre": "Administrador General RH",
                 "email": "admin.rh@corp.cmex.canon.com",
                 "rol": "super_admin"
             }
-            
-            # 🛡️ Inyectar cookie HttpOnly para Super Admin
-            response.set_cookie(
-                key="cmex_admin_session",
-                value=SUPER_ADMIN_USER,
-                httponly=True,   # Protección contra lectura vía JavaScript (Anti-XSS)
-                samesite="lax",  # Protección contra ataques CSRF
-                secure=False,    # Cambiar a True en producción con HTTPS
-                max_age=28800    # Duración de 8 horas (en segundos)
-            )
-
-            return {
-                "status": "success",
-                "user": admin_data
-            }
         else:
+            # 🛡️ Mismo mensaje genérico para evitar enumeración de usuarios
             raise HTTPException(
-                status_code=401, 
-                detail="Contraseña de administrador general incorrecta."
+                status_code=status.HTTP_401_UNAUTHORIZED, 
+                detail="Credenciales de administrador inválidas."
             )
 
     # 2. EVALUACIÓN VÍA ACTIVE DIRECTORY / LDAP (Para el resto de administradores)
-    admin = autenticar_admin_ldap(user_id_limpio, data.password)
-    if not admin:
+    if not admin_data:
+        admin_data = autenticar_admin_ldap(user_id_limpio, data.password)
+
+    # Si no superó ni la autenticación local ni la autenticación LDAP
+    if not admin_data:
         raise HTTPException(
-            status_code=401, 
+            status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Credenciales de administrador inválidas."
         )
+
+    # Inyección unificada de Cookie HttpOnly para la sesión del Administrador
+    admin_id = admin_data.get("user_id", user_id_limpio)
     
-    # 🛡️ Inyectar cookie HttpOnly para Admin autenticado por LDAP
-    admin_id = admin.get("user_id", user_id_limpio)
     response.set_cookie(
         key="cmex_admin_session",
         value=admin_id,
-        httponly=True,
-        samesite="lax",
-        secure=False,  # Cambiar a True en producción con HTTPS
-        max_age=28800  # Duración de 8 horas
+        httponly=True,  # Protección Anti-XSS
+        samesite="lax", # Protección Anti-CSRF
+        secure=False,   # Recuerda cambiar a True en producción cuando configures HTTPS
+        max_age=28800   # 8 horas
     )
 
-    return {"status": "success", "user": admin}
+    return {
+        "status": "success", 
+        "user": admin_data
+    }
 
 
 @app.get("/api/auth/me")

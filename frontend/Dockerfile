@@ -1,29 +1,34 @@
-# Etapa 1: Construcción de la aplicación con Node 20
-FROM node:20-alpine AS build
+# Etapa 1: Construcción
+FROM node:20.18.0-alpine3.20 AS build
 
 WORKDIR /app
 
-# Copiar archivos de dependencias
-COPY package*.json ./
+# Copiar solo los manifiestos de dependencias
+COPY package.json package-lock.json ./
 
-# Instalar dependencias
-RUN npm install
+# Instalación
+RUN npm ci
 
-# Copiar todo el código fuente
+# Copiar el código fuente (asegúrate de tener un .dockerignore)
 COPY . .
 
-# Compilar la aplicación para producción (usando el base: "/portal-rh/" de tu vite.config)
+# Compilar para producción
 RUN npm run build
 
-# Etapa 2: Servidor Web con Nginx para producción
-FROM nginx:alpine
+# Etapa 2: Servidor Web sin privilegios (corre como usuario no-root en puerto 8080)
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
-# Copiar los archivos compilados al directorio público de Nginx
-COPY --from=build /app/dist /usr/share/nginx/html
+# Copiar los archivos compilados asignando el dueño correcto
+COPY --from=build --chown=nginx:nginx /app/dist /usr/share/nginx/html
 
-# 🟢 DESCOMENTADO: Copia tu configuración personalizada de Nginx para manejar /portal-rh/
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Copiar configuración personalizada de Nginx
+COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 80
+# Puerto no privilegiado
+EXPOSE 8080
+
+# Verificación de salud del contenedor
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/portal-rh/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
