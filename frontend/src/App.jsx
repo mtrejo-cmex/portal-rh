@@ -1,24 +1,24 @@
 import React, { useState, useEffect } from "react";
-import AdminLayout from "./components/AdminLayout.jsx";
-import MetricCards from "./components/MetricCards.jsx";
-import ComunicadosSection from "./components/ComunicadosSection.jsx";
-import ConveniosSection from "./components/ConveniosSection.jsx";
-import GaleriaSection from "./components/GaleriaSection.jsx";
-import CategoriasConveniosSection from "./components/CategoriasConveniosSection.jsx";
-import CalendarioAdminSection from "./components/CalendarioAdminSection.jsx";
-import FormatosAdminSection from "./components/FormatosAdminSection.jsx";
-import CajaAhorroAdminSection from "./components/CajaAhorroAdminSection.jsx";
-import PortalHeader from "./components/PortalHeader.jsx";
-import PortalPublic from "./components/PortalPublic.jsx";
-import PortalConvenios from "./components/PortalConvenios.jsx";
-import PortalCalendario from "./components/PortalCalendario.jsx";
-import PortalGaleria from "./components/PortalGaleria.jsx";
-import PortalFormatos from "./components/PortalFormatos.jsx";
-import PortalCajaAhorro from "./components/PortalCajaAhorro.jsx";
-import PortalGastosMedicos from "./components/PortalGastosMedicos.jsx";
-import LoginColaborador from "./components/LoginColaborador.jsx";
-import LoginAdmin from "./components/LoginAdmin.jsx";
-import ReporteReaccionesSection from "./components/ReporteReaccionesSection.jsx";
+import AdminLayout from "./components/layout/AdminLayout.jsx";
+import PortalHeader from "./components/layout/PortalHeader.jsx";
+import PortalPublic from "./components/layout/PortalPublic.jsx";
+import MetricCards from "./features/dashboard/MetricCards.jsx";
+import ComunicadosSection from "./features/comunicados/ComunicadosSection.jsx";
+import ReporteReaccionesSection from "./features/comunicados/ReporteReaccionesSection.jsx";
+import ConveniosSection from "./features/convenios/ConveniosSection.jsx";
+import CategoriasConveniosSection from "./features/convenios/CategoriasConveniosSection.jsx";
+import PortalConvenios from "./features/convenios/PortalConvenios.jsx";
+import GaleriaSection from "./features/galeria/GaleriaSection.jsx";
+import PortalGaleria from "./features/galeria/PortalGaleria.jsx";
+import CalendarioAdminSection from "./features/calendario/CalendarioAdminSection.jsx";
+import PortalCalendario from "./features/calendario/PortalCalendario.jsx";
+import FormatosAdminSection from "./features/documentos/FormatosAdminSection.jsx";
+import CajaAhorroAdminSection from "./features/documentos/CajaAhorroAdminSection.jsx";
+import PortalFormatos from "./features/documentos/PortalFormatos.jsx";
+import PortalCajaAhorro from "./features/documentos/PortalCajaAhorro.jsx";
+import PortalGastosMedicos from "./features/bienestar/PortalGastosMedicos.jsx";
+import LoginColaborador from "./features/auth/LoginColaborador.jsx";
+import LoginAdmin from "./features/auth/LoginAdmin.jsx";
 import { api } from "./services/api.js";
 
 // Lista de IDs de colaboradores con permisos de administración
@@ -152,7 +152,7 @@ export default function App() {
     );
   }
 
-  // 🟢 VALIDACIÓN MULTI-ADMINISTRADOR (admin_rh, lista de IDs o rol admin/super_admin)
+  // VALIDACIÓN MULTI-ADMINISTRADOR (admin_rh, lista de IDs o rol admin/super_admin)
   const esAdmin = Boolean(
     usuario &&
     (usuario.user_id?.toLowerCase() === "admin_rh" ||
