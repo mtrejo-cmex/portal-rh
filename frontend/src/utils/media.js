@@ -1,6 +1,12 @@
 export function resolveUploadUrl(url, { cacheBust = false } = {}) {
   if (!url) return "";
-  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+
+  const isExternal = url.startsWith("http://") || url.startsWith("https://");
+  const isUploadPath = url.includes("/uploads/");
+
+  if (isExternal && !isUploadPath) {
+    return url;
+  }
 
   const cleanName = url.includes("/")
     ? url.split("/").pop().split("?")[0]
