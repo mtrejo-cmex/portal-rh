@@ -144,7 +144,7 @@ export default function PortalPublic({
       title: "Enlaces",
       icon: "bi-link-45deg",
       type: "standard",
-      href: "http://192.168.3.58:8080/cmex-web/",
+      href: "http://192.168.3.58:8003/portal-canon/",
       target: "_blank",
     },
     {
