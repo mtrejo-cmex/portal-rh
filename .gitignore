@@ -35,3 +35,7 @@ env/
 __pycache__/
 *.py[cod]
 *$py.class
+
+.env
+backend/.env
+frontend/.env
