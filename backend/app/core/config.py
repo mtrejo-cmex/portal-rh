@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False   # Cambiar a True cuando exista HTTPS
     SUPER_ADMIN_USER: str = "admin_rh"
     SUPER_ADMIN_PASS: str = ""
-    ADMIN_USERS: str = "J02076, J02046, J01825, J01052"
+    ADMIN_USERS: str = "J02076,J02046,J01825,J01052"
 
     # Base de Datos Principal (Portal RH)
     DB_SERVER: str = "192.168.3.44,1433"
